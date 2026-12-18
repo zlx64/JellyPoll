@@ -87,3 +87,41 @@ public sealed record VoterBreakdownDto(string Name, int Position, long Points);
 
 /// <summary>Body for PUT /JellyPoll/Preferences.</summary>
 public sealed record SetPreferencesRequest(bool ShareRanking);
+
+// ---------- integration API (read-only, for API keys; e.g. the Telegram bot) ----------
+
+/// <summary>Poll row for integrations: no user ids, no per-user data.</summary>
+public sealed record IntegrationPollDto(
+    string Id,
+    string Title,
+    string Status,
+    string CreatedAt,
+    string? ClosedAt,
+    int SuggestionCount,
+    int VoterCount);
+
+/// <summary>GET /JellyPoll/Integration/Polls payload.</summary>
+public sealed record IntegrationPollListDto(
+    IReadOnlyList<IntegrationPollDto> Polls,
+    bool ShowLiveStandings);
+
+/// <summary>One standings row; items whose media is gone are left out.</summary>
+public sealed record IntegrationStandingDto(
+    int Position,
+    string Name,
+    int? Year,
+    string ItemType,
+    long Points,
+    int FirstPlaceCount);
+
+/// <summary>
+/// GET /JellyPoll/Integration/Polls/{id}/Standings payload. StandingsHidden is true
+/// (and Standings empty) while the poll is open and live standings are off.
+/// </summary>
+public sealed record IntegrationStandingsDto(
+    IntegrationPollDto Poll,
+    bool StandingsHidden,
+    IReadOnlyList<IntegrationStandingDto> Standings);
+
+/// <summary>GET/POST /JellyPoll/Admin/ApiKey (admin only): the key, so it can be copied, and its timestamps.</summary>
+public sealed record ApiKeyDto(bool Exists, string? Key, string? CreatedAt, string? LastUsedAt);

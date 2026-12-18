@@ -31,6 +31,21 @@
               <option value="uk">Українська</option>
             </select>
           </div>
+          <fieldset class="verticalSection verticalSection-extrabottompadding">
+            <legend><h3 data-i18n="config.apiKeyHeading">API key</h3></legend>
+            <p class="fieldDescription" data-i18n="config.apiKeyIntro">A key for apps that read poll results, such as the JellyPoll Telegram bot (set it as JELLYPOLL_API_KEY). It can only read poll titles and standings.</p>
+            <div id="apiKeyBox" class="inputContainer" style="display:none;">
+              <div style="display:flex; gap:.5em; align-items:center;">
+                <input is="emby-input" type="password" id="txtApiKey" readonly autocomplete="off" style="font-family: monospace; flex:1;" />
+                <button is="emby-button" type="button" id="btnShowApiKey" class="raised emby-button"><span id="btnShowApiKeyText" data-i18n="config.apiKeyShow">Show</span></button>
+                <button is="emby-button" type="button" id="btnCopyApiKey" class="raised emby-button"><span data-i18n="config.apiKeyCopy">Copy</span></button>
+              </div>
+            </div>
+            <p id="apiKeyStatus" class="fieldDescription"></p>
+            <button is="emby-button" type="button" id="btnGenerateApiKey" class="raised emby-button"><span id="btnGenerateApiKeyText" data-i18n="config.apiKeyGenerate">Generate key</span></button>
+            <button is="emby-button" type="button" id="btnRevokeApiKey" class="raised emby-button" style="display:none;"><span data-i18n="config.apiKeyRevoke">Revoke</span></button>
+            <p id="apiKeyError" class="fieldDescription"></p>
+          </fieldset>
           <div>
             <button is="emby-button" type="submit" class="raised button-submit emby-button"><span data-i18n="config.save">Save</span></button>
             <button is="emby-button" type="button" id="btnInstallMenuLink" class="raised emby-button"><span data-i18n="config.menuLink">Add "Jelly Polls" link to main menu (all users)</span></button>
@@ -114,7 +129,98 @@
             document.querySelector('#selLanguage').value = config.DisplayLanguage || '';
             loadI18n(config);
           });
+          loadApiKey();
         }
+
+        function authHeaders() {
+          return {
+            'Content-Type': 'application/json',
+            'Authorization': 'MediaBrowser Client="Jellyfin Web", Device="Dashboard", DeviceId="' + ApiClient.deviceId() + '", Version="1.0.0", Token="' + ApiClient.accessToken() + '"'
+          };
+        }
+
+        function formatTime(iso) {
+          if (!iso) return tCfg('config.apiKeyNeverUsed', 'never');
+          var d = new Date(iso);
+          return isNaN(d.getTime()) ? iso : d.toLocaleString();
+        }
+
+        var apiKeyExists = false;
+
+        // Fills the masked key field, the "created · last used" line and the buttons.
+        function showApiKey(info) {
+          apiKeyExists = info.Exists;
+          var input = document.querySelector('#txtApiKey');
+          input.value = info.Key || '';
+          input.type = 'password';
+          document.querySelector('#btnShowApiKeyText').textContent = tCfg('config.apiKeyShow', 'Show');
+          document.querySelector('#apiKeyBox').style.display = info.Exists ? '' : 'none';
+          document.querySelector('#apiKeyStatus').textContent = info.Exists
+            ? tCfg('config.apiKeyCreated', 'created') + ' ' + formatTime(info.CreatedAt)
+              + ' · ' + tCfg('config.apiKeyLastUsed', 'last used') + ' ' + formatTime(info.LastUsedAt)
+            : tCfg('config.apiKeyNone', 'No API key yet.');
+          document.querySelector('#btnGenerateApiKeyText').textContent = info.Exists
+            ? tCfg('config.apiKeyRegenerate', 'Regenerate key')
+            : tCfg('config.apiKeyGenerate', 'Generate key');
+          document.querySelector('#btnRevokeApiKey').style.display = info.Exists ? '' : 'none';
+        }
+
+        function loadApiKey() {
+          fetch(ApiClient.getUrl('/JellyPoll/Admin/ApiKey'), { headers: authHeaders() })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (info) { if (info) showApiKey(info); })
+            .catch(function () { /* keep the last state */ });
+        }
+
+        document.querySelector('#btnShowApiKey').addEventListener('click', function () {
+          var input = document.querySelector('#txtApiKey');
+          var hidden = input.type === 'password';
+          input.type = hidden ? 'text' : 'password';
+          document.querySelector('#btnShowApiKeyText').textContent = hidden
+            ? tCfg('config.apiKeyHide', 'Hide')
+            : tCfg('config.apiKeyShow', 'Show');
+        });
+
+        // navigator.clipboard needs HTTPS (or localhost); plain-HTTP servers fall back to execCommand.
+        document.querySelector('#btnCopyApiKey').addEventListener('click', function () {
+          var input = document.querySelector('#txtApiKey');
+          var key = input.value;
+          function done(ok) {
+            var msg = ok ? tCfg('config.apiKeyCopied', 'API key copied.') : tCfg('config.apiKeyCopyFailed', 'Could not copy. Press Show and copy it by hand.');
+            document.querySelector('#apiKeyError').textContent = msg;
+          }
+          function fallback() {
+            var type = input.type;
+            input.type = 'text';
+            input.select();
+            var ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+            input.type = type;
+            input.setSelectionRange(0, 0);
+            done(ok);
+          }
+          if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(key).then(function () { done(true); }, fallback);
+          } else {
+            fallback();
+          }
+        });
+
+        document.querySelector('#btnGenerateApiKey').addEventListener('click', function () {
+          var err = document.querySelector('#apiKeyError');
+          err.textContent = '';
+          if (apiKeyExists && !window.confirm(tCfg('config.apiKeyRegenerateConfirm', 'Generate a new key? The current key stops working right away.'))) return;
+          fetch(ApiClient.getUrl('/JellyPoll/Admin/ApiKey'), { method: 'POST', headers: authHeaders() })
+            .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+            .then(showApiKey)
+            .catch(function () { err.textContent = tCfg('config.apiKeyError', 'Could not generate the key.'); });
+        });
+
+        document.querySelector('#btnRevokeApiKey').addEventListener('click', function () {
+          if (!window.confirm(tCfg('config.apiKeyRevokeConfirm', 'Revoke the API key? Apps using it will stop working.'))) return;
+          fetch(ApiClient.getUrl('/JellyPoll/Admin/ApiKey'), { method: 'DELETE', headers: authHeaders() })
+            .then(loadApiKey);
+        });
 
         document.querySelector('#jellypollConfigForm').addEventListener('submit', function (e) {
           e.preventDefault();

@@ -489,6 +489,49 @@ public sealed class PollService
         return new Api.ResultsDto(standings, Medal(1), Medal(2), Medal(3));
     }
 
+    // ---------- integration API (read-only, API key) ----------
+
+    private static Api.IntegrationPollDto ToIntegrationPoll(Data.PollRow poll, int suggestionCount, int voterCount)
+        => new(
+            poll.Id.ToString(),
+            poll.Title,
+            poll.Status == PollStatus.Open ? "open" : "closed",
+            poll.CreatedAt,
+            poll.ClosedAt,
+            suggestionCount,
+            voterCount);
+
+    /// <summary>All polls, newest first, for integrations such as the Telegram bot.</summary>
+    public Api.IntegrationPollListDto GetIntegrationPolls()
+        => new(
+            ListAll()
+                .OrderByDescending(p => p.Poll.CreatedAt, StringComparer.Ordinal)
+                .Select(p => ToIntegrationPoll(p.Poll, p.SuggestionCount, p.VoterCount))
+                .ToList(),
+            _config.Current.ShowLiveStandings);
+
+    /// <summary>
+    /// Standings of one poll for integrations. Honors ShowLiveStandings: while the poll is
+    /// open and live standings are off, StandingsHidden is true and no scores are returned.
+    /// Items whose media is gone are left out; Position is 1-based over the remaining rows.
+    /// </summary>
+    public Api.IntegrationStandingsDto GetIntegrationStandings(Guid pollId)
+    {
+        var poll = GetPoll(pollId); // throws PollNotFoundException
+        var meta = ToIntegrationPoll(poll, _repo.GetSuggestionCount(pollId), _repo.GetVoterCount(pollId));
+        var hidden = poll.Status == PollStatus.Open && !_config.Current.ShowLiveStandings;
+        if (hidden)
+        {
+            return new Api.IntegrationStandingsDto(meta, true, Array.Empty<Api.IntegrationStandingDto>());
+        }
+
+        var rows = GetStandings(pollId, includeLive: true)
+            .Where(e => !e.Entry.ItemMissing)
+            .Select((e, i) => new Api.IntegrationStandingDto(i + 1, e.Name, e.Year, e.ItemType, e.Entry.Points, e.Entry.FirstPlaceCount))
+            .ToList();
+        return new Api.IntegrationStandingsDto(meta, false, rows);
+    }
+
     // ---------- user preferences + ranking breakdown ----------
 
     public bool GetShareRanking(Guid userId) => _repo.GetShareRanking(userId);

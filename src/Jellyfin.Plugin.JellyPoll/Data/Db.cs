@@ -67,6 +67,12 @@ public sealed class Db
             conn.Execute(SchemaV3);
             conn.Execute("PRAGMA user_version = 3;");
         }
+
+        if (version < 4)
+        {
+            conn.Execute(SchemaV4);
+            conn.Execute("PRAGMA user_version = 4;");
+        }
     }
 
     private const string SchemaV1 = @"
@@ -139,5 +145,20 @@ CREATE TABLE IF NOT EXISTS thumbs_downs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_thumbs_downs_suggestion ON thumbs_downs (suggestion_id);
+";
+
+    /// <summary>
+    /// v4: the JellyPoll API key for the read-only integration API (e.g. the Telegram bot).
+    /// At most one key exists (slot = 1). The key is stored as is so admins can copy it from
+    /// the settings page at any time; it can only read poll titles and standings.
+    /// </summary>
+    private const string SchemaV4 = @"
+CREATE TABLE IF NOT EXISTS api_key (
+    slot         INTEGER PRIMARY KEY CHECK (slot = 1),
+    api_key      TEXT NOT NULL,
+    created_by   TEXT NOT NULL,
+    created_at   TEXT NOT NULL,
+    last_used_at TEXT
+);
 ";
 }

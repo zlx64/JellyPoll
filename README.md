@@ -20,6 +20,7 @@ The plugin ships its own self-contained, theme-matched web app served by the plu
 - **Live standings** — Borda-count standings update for everyone within seconds, with a gold / silver / bronze podium and per-title links into Jellyfin's detail pages.
 - **"Jelly Polls" in the web UI** — a menu entry for *all* users, injected into the served web client without touching any files on disk (details below).
 - **Self-contained UI** — a Svelte web app embedded in the plugin, themed after Jellyfin (dark & light), with bundled icons and no CDN or third-party requests. Works in any modern browser, mobile included.
+- **Telegram bot** — a separate app, [JellyPollTgBot](https://github.com/zlx64/JellyPollTgBot), answers `/top3` and `/top10` in your group chat using the read-only integration API and the JellyPoll API key that you generate on the plugin's settings page.
 - **Zero footprint** — poll data lives in a separate SQLite database under the plugin's config folder. A daily maintenance task removes suggestions whose media was deleted from the library.
 
 ## Requirements
@@ -82,6 +83,7 @@ Users stay signed in automatically if they came from the Jellyfin web client; ot
 | Allow TV series in new polls by default | on | default for newly created polls |
 | Max suggestions per user per poll | 0 | 0 = unlimited |
 | Show live standings while polls are open | on | if off, results are revealed only after the poll closes (enforced server-side) |
+| API key | none | one key for apps that read poll results (e.g. the Telegram bot), stored in the JellyPoll database. Admins can show and copy it at any time; generating again replaces it. The key can only read poll titles and standings. |
 
 The main-menu entry toggle (`ShowMainNavEntry`, on by default) is available by editing the plugin's `JellyPoll.xml` configuration file.
 
@@ -147,6 +149,10 @@ Every push and pull request runs the build + unit tests (`.github/workflows/buil
 | `DELETE` | `/JellyPoll/Polls/Closed` | delete all closed polls (admin) |
 | `GET` | `/JellyPoll/Polls/{id}/Results` | final results |
 | `GET` | `/JellyPoll/Polls/{id}/State?v=` | cheap change polling for live updates |
+| `GET` | `/JellyPoll/Integration/Polls` | read-only poll list for integrations (`X-JellyPoll-Key` header or admin) |
+| `GET` | `/JellyPoll/Integration/Polls/{id}/Standings` | read-only standings for integrations; hidden while open if live standings are off |
+| `GET` `POST` | `/JellyPoll/Admin/ApiKey` | show / generate the JellyPoll API key (admin; generating replaces the old key) |
+| `DELETE` | `/JellyPoll/Admin/ApiKey` | revoke the API key (admin) |
 </details>
 
 ## FAQ

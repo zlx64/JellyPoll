@@ -156,6 +156,23 @@
     "menuLinkInstalled": "Menu link installed. Reload the web client (F5) to see the \"Jelly Polls\" button.",
     "menuLinkManual": "The web client folder is read-only (typical in Docker). Add the menuLinks entry to config.json manually — see the plugin README. Everyone can still use the polls via the \"Jelly Polls\" menu entry or /JellyPoll/Web/.",
     "menuLinkRemoved": "Menu link removed.",
-    "menuLinkError": "Could not write web config.json — see README for the manual steps."
+    "menuLinkError": "Could not write web config.json — see README for the manual steps.",
+    "apiKeyHeading": "API key",
+    "apiKeyIntro": "A key for apps that read poll results, such as the JellyPoll Telegram bot (set it as JELLYPOLL_API_KEY). It can only read poll titles and standings.",
+    "apiKeyGenerate": "Generate key",
+    "apiKeyRegenerate": "Regenerate key",
+    "apiKeyRegenerateConfirm": "Generate a new key? The current key stops working right away.",
+    "apiKeyNone": "No API key yet.",
+    "apiKeyCreated": "created",
+    "apiKeyLastUsed": "last used",
+    "apiKeyNeverUsed": "never",
+    "apiKeyRevoke": "Revoke",
+    "apiKeyRevokeConfirm": "Revoke the API key? Apps using it will stop working.",
+    "apiKeyError": "Could not generate the key.",
+    "apiKeyShow": "Show",
+    "apiKeyHide": "Hide",
+    "apiKeyCopy": "Copy",
+    "apiKeyCopied": "API key copied.",
+    "apiKeyCopyFailed": "Could not copy. Press Show and copy it by hand."
   }
 }

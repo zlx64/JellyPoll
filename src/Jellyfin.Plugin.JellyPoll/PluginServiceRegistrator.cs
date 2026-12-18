@@ -31,6 +31,13 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<IUserNameResolver, UserNameResolver>();
         serviceCollection.AddSingleton<PollService>();
         serviceCollection.AddSingleton<MenuLinkInstaller>();
+        // JellyPoll API keys (integration API). Resolving the repository first runs the schema migrations.
+        serviceCollection.AddSingleton<IApiKeyStore>(sp =>
+        {
+            sp.GetRequiredService<IPollRepository>();
+            return new SqliteApiKeyStore(sp.GetRequiredService<Db>());
+        });
+        serviceCollection.AddSingleton<ApiKeyService>();
         // IStartupFilter: Jellyfin invokes it when building the host, letting the
         // plugin add middleware (index.html nav injection) to the HTTP pipeline —
         // the same mechanism JellyfinSecurity (TwoFactorAuth) uses. Must not

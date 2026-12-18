@@ -105,14 +105,15 @@ public sealed record IntegrationPollListDto(
     IReadOnlyList<IntegrationPollDto> Polls,
     bool ShowLiveStandings);
 
-/// <summary>One standings row; items whose media is gone are left out.</summary>
+/// <summary>One standings row; items whose media is gone are left out. ItemId is the Jellyfin library item id (for /web/#/details?id=).</summary>
 public sealed record IntegrationStandingDto(
     int Position,
     string Name,
     int? Year,
     string ItemType,
     long Points,
-    int FirstPlaceCount);
+    int FirstPlaceCount,
+    string ItemId);
 
 /// <summary>
 /// GET /JellyPoll/Integration/Polls/{id}/Standings payload. StandingsHidden is true

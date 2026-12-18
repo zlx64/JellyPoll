@@ -527,7 +527,7 @@ public sealed class PollService
 
         var rows = GetStandings(pollId, includeLive: true)
             .Where(e => !e.Entry.ItemMissing)
-            .Select((e, i) => new Api.IntegrationStandingDto(i + 1, e.Name, e.Year, e.ItemType, e.Entry.Points, e.Entry.FirstPlaceCount))
+            .Select((e, i) => new Api.IntegrationStandingDto(i + 1, e.Name, e.Year, e.ItemType, e.Entry.Points, e.Entry.FirstPlaceCount, e.ItemId))
             .ToList();
         return new Api.IntegrationStandingsDto(meta, false, rows);
     }

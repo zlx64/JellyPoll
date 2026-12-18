@@ -77,6 +77,8 @@ public class IntegrationApiTests
         Assert.Equal(2000, result.Standings[0].Year);
         Assert.Equal("Movie", result.Standings[0].ItemType);
         Assert.True(result.Standings[0].Points > result.Standings[1].Points);
+        var a = _repo.ListSuggestions(poll.Id).Single(x => x.ItemName == "A");
+        Assert.Equal(a.ItemId.ToString(), result.Standings[0].ItemId);
     }
 
     [Fact]

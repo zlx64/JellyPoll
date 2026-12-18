@@ -9,6 +9,15 @@
     "imageUrl": "https://raw.githubusercontent.com/zlx64/JellyPoll/main/docs/logo.png",
     "versions": [
       {
+        "version": "1.0.3.0",
+        "changelog": "See release notes at https://github.com/zlx64/JellyPoll/releases/tag/v1.0.3",
+        "targetAbi": "12.1.0.0",
+        "framework": "net10.0",
+        "sourceUrl": "https://github.com/zlx64/JellyPoll/releases/download/v1.0.3/jellypoll_1.0.3.0.zip",
+        "checksum": "EC3E0B618223905A96A8829799515624",
+        "timestamp": "2026-12-18T22:31:36Z"
+      },
+      {
         "version": "1.0.2.0",
         "changelog": "See release notes at https://github.com/zlx64/JellyPoll/releases/tag/v1.0.2",
         "targetAbi": "12.1.0.0",

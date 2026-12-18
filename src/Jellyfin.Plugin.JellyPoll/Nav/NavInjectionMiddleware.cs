@@ -32,7 +32,9 @@ public sealed class NavInjectionMiddleware
     // Patched index bytes cached by fingerprint of the upstream response —
     // the server's index.html is stable across the plugin's lifetime, so
     // this skips the decode/search/re-encode work on every page load.
+    // Also keyed on PathBase, because the injected script URL includes it.
     private static byte[]? _cachedFingerprint;
+    private static string? _cachedPathBase;
     private static byte[]? _cachedPatched;
     private static readonly object CacheLock = new();
 
@@ -97,11 +99,13 @@ public sealed class NavInjectionMiddleware
         {
             var upstream = buffer.ToArray();
             var fingerprint = System.Security.Cryptography.SHA256.HashData(upstream);
+            var pathBase = context.Request.PathBase.Value ?? string.Empty;
             byte[]? cachedPatched;
             lock (CacheLock)
             {
                 cachedPatched = _cachedFingerprint is not null
                     && _cachedPatched is not null
+                    && string.Equals(_cachedPathBase, pathBase, StringComparison.Ordinal)
                     && _cachedFingerprint.AsSpan().SequenceEqual(fingerprint)
                     ? _cachedPatched
                     : null;
@@ -158,6 +162,7 @@ public sealed class NavInjectionMiddleware
             lock (CacheLock)
             {
                 _cachedFingerprint = fingerprint;
+                _cachedPathBase = pathBase;
                 _cachedPatched = patchedBytes;
             }
 

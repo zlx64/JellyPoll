@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { jellypoll, ApiError } from '../lib/api';
+  import { webClientUrl } from '../lib/paths';
   import { t, errorMessage } from '../lib/i18n.svelte';
   import type { PollDetail, RankingBreakdown } from '../lib/types';
   import SuggestPicker from '../components/SuggestPicker.svelte';
@@ -20,6 +21,12 @@
   let shareRanking = $state(false);
   let breakdown = $state<RankingBreakdown>({});
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  // Ballot sync bookkeeping: every local edit bumps editVersion; savedVersion is the
+  // newest edit the server has accepted. The server's copy only replaces the local
+  // list when nothing is pending, so a refetch can't undo a newer queued edit.
+  let editVersion = 0;
+  let savedVersion = 0;
+  let savesInFlight = 0;
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   function showToast(msg: string, isError = false) {
@@ -32,8 +39,8 @@
   async function load() {
     try {
       detail = await jellypoll.getPoll(pollId);
-      // Don't clobber local unranked edits while a debounced save is pending.
-      if (!saveTimer) {
+      // Don't clobber local edits that are queued, in flight, or not yet accepted.
+      if (!saveTimer && savesInFlight === 0 && editVersion === savedVersion) {
         myBallot = [...detail.MyBallot];
       }
       error = '';
@@ -122,24 +129,45 @@
   }
 
   function scheduleSave() {
+    editVersion++;
     saved = false;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(saveBallot, 1500);
+    saveTimer = setTimeout(() => {
+      saveTimer = undefined;
+      saveBallot();
+    }, 1500);
+  }
+
+  /** Drops ids of suggestions that no longer exist (e.g. removed by someone else). */
+  function validBallot(): string[] {
+    if (!detail) return myBallot;
+    const valid = new Set(detail.Suggestions.map((s) => s.Id));
+    const filtered = myBallot.filter((id) => valid.has(id));
+    if (filtered.length !== myBallot.length) myBallot = filtered;
+    return filtered;
   }
 
   async function saveBallot() {
+    const version = editVersion;
+    const ballot = validBallot();
+    savesInFlight++;
+    let failed = false;
     try {
-      await jellypoll.saveBallot(pollId, myBallot);
-      saved = true;
-      saveTimer = undefined;
-      await load();
+      await jellypoll.saveBallot(pollId, ballot);
+      if (version > savedVersion) savedVersion = version;
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'poll_closed') {
-        await load();
-        return;
+      failed = true;
+      // Give up the rejected edits so the next load() resyncs with the server's
+      // copy instead of leaving the ballot stuck on a list it will never accept.
+      if (!saveTimer) savedVersion = editVersion;
+      if (!(e instanceof ApiError && e.code === 'poll_closed')) {
+        showToast(errorMessage(e), true);
       }
-      showToast(errorMessage(e), true);
+    } finally {
+      savesInFlight--;
     }
+    saved = !failed && editVersion === savedVersion && !saveTimer;
+    if (savesInFlight === 0 && !saveTimer) await load();
   }
 
   async function closePoll() {
@@ -174,21 +202,18 @@
       myBallot = [...myBallot, ...fresh];
       clearTimeout(saveTimer);
       saveTimer = undefined;
-      try {
-        await jellypoll.saveBallot(pollId, myBallot);
-        saved = true;
-      } catch (e) {
-        showToast(errorMessage(e), true);
-      }
+      editVersion++;
+      // Refresh first so the new suggestions count as valid ballot entries.
+      await load();
+      await saveBallot();
+      return;
     }
     await load();
   }
 
   const gold = $derived(detail?.Standings.find((s) => s.Rank === 1 && !s.ItemMissing) ?? null);
-  const detailLink = $derived(
-    gold ? `${location.origin}/web/index.html#!/details?id=${gold.ItemId}` : ''
-  );
-  const homeUrl = `${location.origin}/web/index.html#!/home`;
+  const detailLink = $derived(gold ? webClientUrl(`#!/details?id=${gold.ItemId}`) : '');
+  const homeUrl = webClientUrl('#!/home');
   // Item ids already suggested in this poll — used to hide them from search.
   // Normalized (hyphens stripped, lowercased) because /Items returns hyphen-less
   // ids while stored suggestion ItemIds are hyphenated GUIDs.

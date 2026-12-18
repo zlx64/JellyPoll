@@ -203,7 +203,8 @@ public sealed class SqlitePollRepository : IPollRepository
     // ---------- suggestions ----------
 
     /// <exception cref="DuplicateSuggestionException">UNIQUE(poll_id, item_id) violated.</exception>
-    public void AddSuggestion(SuggestionRow suggestion)
+    /// <exception cref="SuggestionLimitReachedException">The suggester already has maxPerUser suggestions.</exception>
+    public void AddSuggestion(SuggestionRow suggestion, int maxPerUser = 0)
     {
         _writeLock.Wait();
         try
@@ -212,6 +213,17 @@ public sealed class SqlitePollRepository : IPollRepository
             using var tx = conn.BeginTransaction();
             try
             {
+                if (maxPerUser > 0)
+                {
+                    var used = conn.ExecuteScalar<long>(
+                        "SELECT COUNT(*) FROM suggestions WHERE poll_id = @p AND suggested_by = @u;",
+                        new { p = suggestion.PollId.ToString(), u = suggestion.SuggestedBy.ToString() }, tx);
+                    if (used >= maxPerUser)
+                    {
+                        throw new SuggestionLimitReachedException(maxPerUser);
+                    }
+                }
+
                 conn.Execute(
                     "INSERT INTO suggestions (id, poll_id, item_id, item_type, item_name, item_year, suggested_by, suggested_at) " +
                     "VALUES (@id, @pollId, @itemId, @itemType, @itemName, @itemYear, @suggestedBy, @suggestedAt);",
@@ -463,7 +475,7 @@ public sealed class SqlitePollRepository : IPollRepository
             foreach (var sid in suggestionIds)
             {
                 var pollId = conn.ExecuteScalar<string?>(
-                    "SELECT poll_id FROM suggestions WHERE id = @s;", new { s = sid.ToString() });
+                    "SELECT poll_id FROM suggestions WHERE id = @s;", new { s = sid.ToString() }, tx);
                 if (pollId is not null && Guid.TryParse(pollId, out var g))
                 {
                     pollIds.Add(g);

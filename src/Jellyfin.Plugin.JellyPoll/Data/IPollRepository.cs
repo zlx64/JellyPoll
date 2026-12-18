@@ -20,8 +20,14 @@ public interface IPollRepository
     /// <summary>Deletes all closed polls (cascades their children). Returns the number deleted.</summary>
     int DeleteClosedPolls();
 
+    /// <summary>
+    /// Inserts a suggestion. When <paramref name="maxPerUser"/> is greater than zero, the
+    /// per-user limit is checked inside the same write lock and transaction as the insert,
+    /// so concurrent requests cannot exceed it.
+    /// </summary>
     /// <exception cref="DuplicateSuggestionException">UNIQUE(poll_id, item_id) violated.</exception>
-    void AddSuggestion(SuggestionRow suggestion);
+    /// <exception cref="SuggestionLimitReachedException">The suggester already has maxPerUser suggestions.</exception>
+    void AddSuggestion(SuggestionRow suggestion, int maxPerUser = 0);
 
     SuggestionRow? GetSuggestion(Guid pollId, Guid suggestionId);
 

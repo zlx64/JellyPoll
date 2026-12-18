@@ -182,6 +182,50 @@ public class RepositoryTests : IDisposable
     }
 
     [Fact]
+    public void AddSuggestion_WithLimit_RejectsOverLimit()
+    {
+        var poll = NewPoll(Guid.NewGuid());
+        _repo.CreatePoll(poll);
+        var user = Guid.NewGuid();
+        _repo.AddSuggestion(NewSuggestion(poll.Id, Guid.NewGuid(), user), maxPerUser: 2);
+        _repo.AddSuggestion(NewSuggestion(poll.Id, Guid.NewGuid(), user), maxPerUser: 2);
+
+        Assert.Throws<SuggestionLimitReachedException>(
+            () => _repo.AddSuggestion(NewSuggestion(poll.Id, Guid.NewGuid(), user), maxPerUser: 2));
+
+        // Other users are unaffected; no limit means unlimited.
+        _repo.AddSuggestion(NewSuggestion(poll.Id, Guid.NewGuid(), Guid.NewGuid()), maxPerUser: 2);
+        _repo.AddSuggestion(NewSuggestion(poll.Id, Guid.NewGuid(), user));
+        Assert.Equal(3, _repo.CountSuggestionsByUser(poll.Id, user));
+    }
+
+    [Fact]
+    public async Task AddSuggestion_WithLimit_ConcurrentRequestsCannotExceedIt()
+    {
+        var poll = NewPoll(Guid.NewGuid());
+        _repo.CreatePoll(poll);
+        var user = Guid.NewGuid();
+        const int limit = 3;
+
+        var tasks = Enumerable.Range(0, 20).Select(_ => Task.Run(() =>
+        {
+            try
+            {
+                _repo.AddSuggestion(NewSuggestion(poll.Id, Guid.NewGuid(), user), limit);
+                return true;
+            }
+            catch (SuggestionLimitReachedException)
+            {
+                return false;
+            }
+        })).ToList();
+        var results = await Task.WhenAll(tasks);
+
+        Assert.Equal(limit, results.Count(r => r));
+        Assert.Equal(limit, _repo.CountSuggestionsByUser(poll.Id, user));
+    }
+
+    [Fact]
     public void VoterCount_CountsDistinctUsersWithEntries()
     {
         var creator = Guid.NewGuid();

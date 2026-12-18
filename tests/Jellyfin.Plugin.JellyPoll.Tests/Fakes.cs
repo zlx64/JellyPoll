@@ -73,8 +73,13 @@ public sealed class FakePollRepository : IPollRepository
         return closed.Count;
     }
 
-    public void AddSuggestion(SuggestionRow suggestion)
+    public void AddSuggestion(SuggestionRow suggestion, int maxPerUser = 0)
     {
+        if (maxPerUser > 0 && CountSuggestionsByUser(suggestion.PollId, suggestion.SuggestedBy) >= maxPerUser)
+        {
+            throw new SuggestionLimitReachedException(maxPerUser);
+        }
+
         if (Suggestions.Values.Any(s => s.PollId == suggestion.PollId && s.ItemId == suggestion.ItemId))
         {
             throw new DuplicateSuggestionException();

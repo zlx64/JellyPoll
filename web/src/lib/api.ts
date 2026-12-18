@@ -2,6 +2,7 @@
 // Authorization: MediaBrowser header (doc 04 §1, doc 05 §5).
 
 import { auth, authHeader, logout } from './auth.svelte';
+import { serverUrl, webClientUrl } from './paths';
 import { t } from './i18n.svelte';
 import type { JellyfinSearchResult, PollDetail, PollSummary, RankingBreakdown, Results, Suggestion } from './types';
 
@@ -21,7 +22,7 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
     'Content-Type': 'application/json',
     ...((init.headers as Record<string, string>) ?? {})
   };
-  const res = await fetch(path, { ...init, headers });
+  const res = await fetch(serverUrl(path), { ...init, headers });
 
   if (res.status === 401) {
     logout();
@@ -163,7 +164,7 @@ export const jellyfin = {
 
 /** Absolute URL of the item's page in the Jellyfin web client (new tab). */
 export function detailUrl(itemId: string): string {
-  return `${location.origin}/web/index.html#!/details?id=${itemId}`;
+  return webClientUrl(`#!/details?id=${itemId}`);
 }
 
 const imageCache = new Map<string, Promise<string | null>>();
@@ -173,7 +174,7 @@ export function posterUrl(itemId: string): Promise<string | null> {
   if (!entry) {
     entry = (async () => {
       try {
-        const res = await fetch(`/Items/${itemId}/Images/Primary`, {
+        const res = await fetch(serverUrl(`/Items/${itemId}/Images/Primary`), {
           headers: { Authorization: authHeader() }
         });
         if (!res.ok) return null;

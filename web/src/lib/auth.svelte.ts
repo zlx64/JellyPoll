@@ -2,6 +2,7 @@
 // validate it, fall back to a login form.
 
 import { t } from './i18n.svelte';
+import { serverUrl } from './paths';
 
 interface JellyfinCredentials {
   Servers?: Array<{
@@ -59,7 +60,31 @@ export async function initAuth(): Promise<void> {
       return;
     }
   }
+  // A session from this app's own login form (kept in sessionStorage) survives reloads.
+  const session = readSession();
+  if (session) {
+    const ok = await validateToken(session.token);
+    if (ok) {
+      auth.token = session.token;
+      auth.userId = session.userId;
+      auth.status = 'logged-in';
+      return;
+    }
+    sessionStorage.removeItem('jellypoll-session');
+  }
   auth.status = 'logged-out';
+}
+
+function readSession(): { token: string; userId: string | null } | null {
+  try {
+    const raw = sessionStorage.getItem('jellypoll-session');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { token?: string; userId?: string };
+    if (!parsed?.token) return null;
+    return { token: parsed.token, userId: parsed.userId ?? null };
+  } catch {
+    return null;
+  }
 }
 
 function tryReadStoredCredentials(): { accessToken: string; userId: string | null } | null {
@@ -77,7 +102,7 @@ function tryReadStoredCredentials(): { accessToken: string; userId: string | nul
 
 async function validateToken(token: string): Promise<boolean> {
   try {
-    const res = await fetch('/System/Info', { headers: { Authorization: authHeader(token) } });
+    const res = await fetch(serverUrl('/System/Info'), { headers: { Authorization: authHeader(token) } });
     return res.ok;
   } catch {
     return false;
@@ -86,7 +111,7 @@ async function validateToken(token: string): Promise<boolean> {
 
 /** Login fallback (doc 05 §5 step 3). Stores session in sessionStorage only. */
 export async function login(username: string, password: string): Promise<void> {
-  const res = await fetch('/Users/AuthenticateByName', {
+  const res = await fetch(serverUrl('/Users/AuthenticateByName'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -107,16 +132,10 @@ export async function login(username: string, password: string): Promise<void> {
 
 /** Restore a login-form session after page reload. */
 export function restoreSession(): void {
-  try {
-    const raw = sessionStorage.getItem('jellypoll-session');
-    if (!raw) return;
-    const parsed = JSON.parse(raw) as { token: string; userId: string };
-    if (parsed.token) {
-      auth.token = parsed.token;
-      auth.userId = parsed.userId;
-    }
-  } catch {
-    /* ignore */
+  const session = readSession();
+  if (session && !auth.token) {
+    auth.token = session.token;
+    auth.userId = session.userId;
   }
 }
 

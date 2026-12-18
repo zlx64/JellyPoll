@@ -61,22 +61,34 @@
     }
   }
 
+  // Each search gets a sequence number; only the newest one may update the results,
+  // so a slow older response can't overwrite a newer one.
+  let searchSeq = 0;
+
   function onInput() {
     clearTimeout(debounceTimer);
     if (!searchTerm.trim()) {
+      searchSeq++; // invalidate any search still in flight
       rawResults = [];
+      searching = false;
       return;
     }
     debounceTimer = setTimeout(search, 300);
   }
 
   async function search() {
+    const seq = ++searchSeq;
     searching = true;
     try {
       const res = await jellyfin.searchItems(searchTerm.trim(), includeTypes, 10);
-      rawResults = res.Items;
+      if (seq === searchSeq) rawResults = res.Items;
+    } catch (e) {
+      if (seq === searchSeq) {
+        rawResults = [];
+        onAdded(errorMessage(e), true);
+      }
     } finally {
-      searching = false;
+      if (seq === searchSeq) searching = false;
     }
   }
 

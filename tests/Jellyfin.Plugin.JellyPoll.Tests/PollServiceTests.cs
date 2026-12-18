@@ -353,6 +353,52 @@ public class PollServiceTests
     }
 
     [Fact]
+    public void GetResults_LiveStandingsDisabled_OpenPollHidesStandings()
+    {
+        var (svc, repo, lib, config) = Build();
+        config.Current.ShowLiveStandings = false;
+        var creator = NewUser(Guid.NewGuid());
+        var poll = OpenPoll(creator);
+        repo.CreatePoll(poll);
+        var item = Guid.NewGuid();
+        lib.Items[item] = new Movie { Name = "A", Id = item };
+        lib.AccessibleToAllUsers.Add(item);
+        var s = svc.AddSuggestion(creator, poll.Id, item);
+        repo.UpsertBallot(poll.Id, creator.Id, new[] { s.Id });
+
+        var open = svc.GetResults(poll.Id);
+        Assert.Empty(open.Standings);
+        Assert.Null(open.Gold);
+
+        repo.ClosePoll(poll.Id, creator.Id);
+        var closed = svc.GetResults(poll.Id);
+        Assert.NotEmpty(closed.Standings);
+        Assert.Equal("A", closed.Gold!.Name);
+    }
+
+    [Fact]
+    public void GetRankingBreakdown_LiveStandingsDisabled_OpenPollHidesBallots()
+    {
+        var (svc, repo, lib, config) = Build();
+        config.Current.ShowLiveStandings = false;
+        var creator = NewUser(Guid.NewGuid());
+        var poll = OpenPoll(creator);
+        repo.CreatePoll(poll);
+        var item = Guid.NewGuid();
+        lib.Items[item] = new Movie { Name = "A", Id = item };
+        lib.AccessibleToAllUsers.Add(item);
+        var s = svc.AddSuggestion(creator, poll.Id, item);
+        repo.UpsertBallot(poll.Id, creator.Id, new[] { s.Id });
+        repo.SetShareRanking(creator.Id, true);
+
+        Assert.Empty(svc.GetRankingBreakdown(creator, poll.Id));
+
+        repo.ClosePoll(poll.Id, creator.Id);
+        var closed = svc.GetRankingBreakdown(creator, poll.Id);
+        Assert.Single(closed[s.Id.ToString()]);
+    }
+
+    [Fact]
     public void GetResults_PodiumMappedCorrectly()
     {
         var (svc, repo, lib, _) = Build();

@@ -306,8 +306,6 @@ public sealed class PollsController : JellyPollControllerBase
 
     // ---------- 4.9 delete ----------
 
-    // ---------- 4.9 delete ----------
-
     [HttpDelete("Polls/{id:guid}")]
     public async Task<ActionResult> DeletePoll(Guid id)
     {
@@ -399,7 +397,12 @@ public sealed class PollsController : JellyPollControllerBase
     [HttpGet("Polls/{id:guid}/State")]
     public async Task<ActionResult<object>> State(Guid id, [FromQuery] int? v)
     {
-        await ResolveUserAsync().ConfigureAwait(false);
+        var user = await ResolveUserAsync().ConfigureAwait(false);
+        if (user is null)
+        {
+            return UnauthorizedError();
+        }
+
         try
         {
             var current = _polls.StateVersion(id);
@@ -438,6 +441,15 @@ public sealed class PollsController : JellyPollControllerBase
             return Ok(new { Installed = false, WebConfigPath = _menuLinkInstaller.WebConfigPath, Error = ex.Message, Manual = true });
         }
         catch (FileNotFoundException ex)
+        {
+            return Ok(new { Installed = false, WebConfigPath = _menuLinkInstaller.WebConfigPath, Error = ex.Message, Manual = true });
+        }
+        catch (InvalidOperationException ex)
+        {
+            // config.json is malformed — report it instead of failing with a 500.
+            return Ok(new { Installed = false, WebConfigPath = _menuLinkInstaller.WebConfigPath, Error = ex.Message, Manual = true });
+        }
+        catch (IOException ex)
         {
             return Ok(new { Installed = false, WebConfigPath = _menuLinkInstaller.WebConfigPath, Error = ex.Message, Manual = true });
         }

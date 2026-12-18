@@ -40,6 +40,13 @@ public sealed class WebAssetsController : ControllerBase
     [HttpGet("{**path}")]
     public IActionResult GetAsset(string? path)
     {
+        // The SPA uses relative asset URLs, so it must be served from a path ending in "/".
+        // Redirect /JellyPoll/Web to /JellyPoll/Web/ (keeping any BaseUrl and query string).
+        if (string.IsNullOrEmpty(path) && !(Request.Path.Value ?? string.Empty).EndsWith('/'))
+        {
+            return Redirect($"{Request.PathBase}{Request.Path}/{Request.QueryString}");
+        }
+
         var assembly = typeof(Plugin).Assembly;
 
         var relative = string.IsNullOrWhiteSpace(path) ? "index.html" : path!.TrimStart('/');

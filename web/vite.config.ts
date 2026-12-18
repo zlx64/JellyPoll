@@ -2,7 +2,8 @@ import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 
 export default defineConfig({
-  base: '/JellyPoll/Web/',
+  // Relative base: assets resolve against /JellyPoll/Web/ under any Jellyfin BaseUrl.
+  base: './',
   plugins: [svelte()],
   build: {
     target: 'es2022',

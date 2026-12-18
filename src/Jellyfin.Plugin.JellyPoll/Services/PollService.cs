@@ -198,7 +198,25 @@ public sealed class PollService
                 ItemYear = movie.ProductionYear,
                 SuggestedBy = user.Id
             };
-            _repo.AddSuggestion(row);
+            try
+            {
+                // The repository re-checks the limit atomically with the insert.
+                _repo.AddSuggestion(row, max);
+            }
+            catch (DuplicateSuggestionException)
+            {
+                // Someone else suggested it after we listed the poll's suggestions.
+                skippedExisting++;
+                existing.Add(movie.Id);
+                continue;
+            }
+            catch (SuggestionLimitReachedException)
+            {
+                // A concurrent request used up the remaining slots.
+                used = max;
+                break;
+            }
+
             added.Add(row);
             existing.Add(movie.Id);
             used++;
@@ -249,11 +267,6 @@ public sealed class PollService
         }
 
         var max = _config.Current.MaxSuggestionsPerUser;
-        if (max > 0 && _repo.CountSuggestionsByUser(pollId, user.Id) >= max)
-        {
-            throw new SuggestionLimitReachedException(max);
-        }
-
         var suggestion = new Data.SuggestionRow
         {
             Id = Guid.NewGuid(),
@@ -264,7 +277,9 @@ public sealed class PollService
             ItemYear = item.ProductionYear,
             SuggestedBy = user.Id
         };
-        _repo.AddSuggestion(suggestion);
+        // The per-user limit is enforced inside the repository's write lock so that
+        // concurrent requests cannot both pass a separate count check.
+        _repo.AddSuggestion(suggestion, max);
         return suggestion;
     }
 
@@ -463,7 +478,9 @@ public sealed class PollService
 
     public Api.ResultsDto GetResults(Guid pollId)
     {
-        var standings = GetStandings(pollId, includeLive: true)
+        // Respect ShowLiveStandings: while a poll is open and live standings are off,
+        // /Results must not leak scores that the poll page hides.
+        var standings = GetStandings(pollId, includeLive: _config.Current.ShowLiveStandings)
             .Select(e => new Api.StandingEntryDto(
                 e.Entry.Rank, e.Entry.SuggestionId, e.Entry.Points, e.Entry.FirstPlaceCount,
                 e.Entry.VoterCount, e.Entry.ItemMissing, e.ItemId, e.ItemType, e.Name, e.Year))
@@ -485,7 +502,13 @@ public sealed class PollService
     /// </summary>
     public IReadOnlyDictionary<string, IReadOnlyList<Api.VoterBreakdownDto>> GetRankingBreakdown(User viewer, Guid pollId)
     {
-        GetPoll(pollId); // throws PollNotFoundException
+        var poll = GetPoll(pollId); // throws PollNotFoundException
+
+        // Individual ballots are hidden while live standings are off and the poll is open.
+        if (poll.Status == PollStatus.Open && !_config.Current.ShowLiveStandings)
+        {
+            return new Dictionary<string, IReadOnlyList<Api.VoterBreakdownDto>>();
+        }
 
         if (!_repo.GetShareRanking(viewer.Id))
         {

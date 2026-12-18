@@ -14,16 +14,26 @@ public sealed class MenuLinkInstaller
     public const string MenuUrl = "/JellyPoll/Web/";
     public const string MenuIcon = "how_to_vote";
 
-    private readonly IApplicationPaths _applicationPaths;
+    private readonly Func<string> _webPath;
 
     public MenuLinkInstaller(IApplicationPaths applicationPaths)
+        : this(() => applicationPaths.WebPath)
     {
-        _applicationPaths = applicationPaths;
     }
 
-    public string WebConfigPath => Path.Combine(_applicationPaths.WebPath, "config.json");
+    private MenuLinkInstaller(Func<string> webPath)
+    {
+        _webPath = webPath;
+    }
+
+    /// <summary>For tests: an installer that works on config.json inside <paramref name="webPath"/>.</summary>
+    public static MenuLinkInstaller ForWebPath(string webPath) => new(() => webPath);
+
+    public string WebConfigPath => Path.Combine(_webPath(), "config.json");
 
     /// <summary>Installs or removes the menu link. Returns true when the entry is present afterwards.</summary>
+    /// <exception cref="FileNotFoundException">config.json does not exist.</exception>
+    /// <exception cref="InvalidOperationException">config.json is not a valid JSON object.</exception>
     public bool SetMenuLink(bool install)
     {
         var path = WebConfigPath;
@@ -32,13 +42,34 @@ public sealed class MenuLinkInstaller
             throw new FileNotFoundException("Web client config.json not found at " + path);
         }
 
-        JsonNode root = JsonNode.Parse(File.ReadAllText(path)) ?? throw new InvalidOperationException("config.json is not valid JSON");
+        JsonObject root;
+        try
+        {
+            root = JsonNode.Parse(File.ReadAllText(path)) as JsonObject
+                ?? throw new InvalidOperationException("config.json is not a JSON object");
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidOperationException("config.json is not valid JSON: " + ex.Message, ex);
+        }
 
-        var menuLinks = root["menuLinks"] as JsonArray
-            ?? throw new InvalidOperationException("config.json has no menuLinks array");
+        if (root["menuLinks"] is not JsonArray menuLinks)
+        {
+            if (!install)
+            {
+                return false; // nothing to remove
+            }
+
+            if (root["menuLinks"] is not null)
+            {
+                throw new InvalidOperationException("config.json has a menuLinks value that is not an array");
+            }
+
+            menuLinks = new JsonArray();
+            root["menuLinks"] = menuLinks;
+        }
 
         var existingIndex = FindIndex(menuLinks);
-        var present = install && existingIndex >= 0;
 
         if (existingIndex >= 0)
         {
@@ -81,8 +112,45 @@ public sealed class MenuLinkInstaller
             return false; // already absent
         }
 
-        File.WriteAllText(path, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-        return present;
+        WriteAtomically(path, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        return install;
+    }
+
+    /// <summary>
+    /// Writes via a temp file + replace so a crash mid-write cannot leave a truncated
+    /// config.json. Falls back to a direct write when the directory itself is read-only
+    /// but the file is writable (common with Docker bind mounts).
+    /// </summary>
+    private static void WriteAtomically(string path, string contents)
+    {
+        var temp = path + ".jellypoll.tmp";
+        try
+        {
+            File.WriteAllText(temp, contents);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            File.WriteAllText(path, contents);
+            return;
+        }
+
+        try
+        {
+            File.Move(temp, path, overwrite: true);
+        }
+        catch
+        {
+            try
+            {
+                File.Delete(temp);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // best effort
+            }
+
+            throw;
+        }
     }
 
     public bool IsInstalled()

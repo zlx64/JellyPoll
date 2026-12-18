@@ -38,7 +38,7 @@ public sealed class Db
     {
         var conn = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = _dbPath }.ToString());
         conn.Open();
-        conn.Execute("PRAGMA journal_mode=WAL;");
+        // journal_mode=WAL is persistent in the database file, so it is set once in Initialize().
         conn.Execute("PRAGMA foreign_keys=ON;");
         conn.Execute("PRAGMA busy_timeout=5000;");
         return conn;
@@ -48,6 +48,7 @@ public sealed class Db
     public void Initialize()
     {
         using var conn = Open();
+        conn.Execute("PRAGMA journal_mode=WAL;");
         var version = conn.ExecuteScalar<long>("PRAGMA user_version;");
         if (version < 1)
         {

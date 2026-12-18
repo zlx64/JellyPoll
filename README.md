@@ -111,7 +111,7 @@ To produce a distributable zip locally:
 
 ```bash
 dotnet publish src/Jellyfin.Plugin.JellyPoll -c Release -o publish
-python scripts/package.py --version 1.0.0.0 --tag v1.0.0 --repo zlx64/JellyPoll
+python scripts/package.py --version 1.0.2.0 --tag v1.0.2 --repo zlx64/JellyPoll
 ```
 
 ### Development

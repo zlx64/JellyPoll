@@ -40,7 +40,7 @@ public class ConcurrencyTests : IDisposable
     };
 
     [Fact]
-    public void ParallelSameItemSuggestion_ExactlyOneWins()
+    public async Task ParallelSameItemSuggestion_ExactlyOneWins()
     {
         var creator = Guid.NewGuid();
         var poll = NewPoll(creator);
@@ -65,7 +65,7 @@ public class ConcurrencyTests : IDisposable
             }
         })).ToArray();
 
-        Task.WaitAll(tasks);
+        await Task.WhenAll(tasks);
         Assert.Equal(1, successes);
         Assert.Equal(threads - 1, duplicates);
         Assert.Equal(1, _repo.GetSuggestionCount(poll.Id));

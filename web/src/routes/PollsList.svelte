@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { jellypoll } from '../lib/api';
+  import { webClientUrl } from '../lib/paths';
   import { t, errorMessage } from '../lib/i18n.svelte';
   import type { PollSummary } from '../lib/types';
   import Icon from '../components/Icon.svelte';
@@ -59,7 +60,7 @@
   }
 
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString();
-  const homeUrl = `${location.origin}/web/index.html#!/home`;
+  const homeUrl = webClientUrl('#!/home');
 </script>
 
 <div class="page">

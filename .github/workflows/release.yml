@@ -18,7 +18,11 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
+      # The "Require PR on main" ruleset lets deploy keys bypass it, so the manifest
+      # commit at the end is pushed over SSH with this key, not with GITHUB_TOKEN.
       - uses: actions/checkout@v5
+        with:
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
 
       # vX.Y.Z -> 4-part plugin version (v1.0.0 -> 1.0.0.0); pads short tags.
       - name: Compute version from tag

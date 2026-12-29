@@ -60,7 +60,7 @@ export async function initAuth(): Promise<void> {
       return;
     }
   }
-  // A session from this app's own login form (kept in sessionStorage) survives reloads.
+  // A session from this app's own login form survives reloads and is shared between tabs.
   const session = readSession();
   if (session) {
     const ok = await validateToken(session.token);
@@ -70,14 +70,14 @@ export async function initAuth(): Promise<void> {
       auth.status = 'logged-in';
       return;
     }
-    sessionStorage.removeItem('jellypoll-session');
+    localStorage.removeItem('jellypoll-session');
   }
   auth.status = 'logged-out';
 }
 
 function readSession(): { token: string; userId: string | null } | null {
   try {
-    const raw = sessionStorage.getItem('jellypoll-session');
+    const raw = localStorage.getItem('jellypoll-session');
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { token?: string; userId?: string };
     if (!parsed?.token) return null;
@@ -109,7 +109,7 @@ async function validateToken(token: string): Promise<boolean> {
   }
 }
 
-/** Login fallback (doc 05 §5 step 3). Stores session in sessionStorage only. */
+/** Login fallback (doc 05 §5 step 3). Kept in localStorage, like jellyfin-web, so new tabs stay signed in. */
 export async function login(username: string, password: string): Promise<void> {
   const res = await fetch(serverUrl('/Users/AuthenticateByName'), {
     method: 'POST',
@@ -126,7 +126,7 @@ export async function login(username: string, password: string): Promise<void> {
   auth.token = data.AccessToken;
   auth.userId = data.User.Id;
   auth.serverId = data.User.SessionInfo?.ServerId ?? null;
-  sessionStorage.setItem('jellypoll-session', JSON.stringify({ token: data.AccessToken, userId: data.User.Id }));
+  localStorage.setItem('jellypoll-session', JSON.stringify({ token: data.AccessToken, userId: data.User.Id }));
   auth.status = 'logged-in';
 }
 
@@ -142,6 +142,6 @@ export function restoreSession(): void {
 export function logout(): void {
   auth.token = null;
   auth.userId = null;
-  sessionStorage.removeItem('jellypoll-session');
+  localStorage.removeItem('jellypoll-session');
   auth.status = 'logged-out';
 }

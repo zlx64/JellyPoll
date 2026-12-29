@@ -22,8 +22,12 @@
 
   // Hide movies/series/episodes that are already in the poll (matched by item id,
   // normalized the same way as existingItemIds).
+  // Titles added from the current results are hidden at once, before the poll reloads.
+  let justAdded = $state<string[]>([]);
   const results = $derived(
-    rawResults.filter((r) => !existingItemIds.has(r.Id.replace(/-/g, '').toLowerCase()))
+    rawResults.filter(
+      (r) => !justAdded.includes(r.Id) && !existingItemIds.has(r.Id.replace(/-/g, '').toLowerCase())
+    )
   );
 
   // Collections (BoxSet) are intentionally excluded from the movie search —
@@ -81,7 +85,10 @@
     searching = true;
     try {
       const res = await jellyfin.searchItems(searchTerm.trim(), includeTypes, 10);
-      if (seq === searchSeq) rawResults = res.Items;
+      if (seq === searchSeq) {
+        rawResults = res.Items;
+        justAdded = [];
+      }
     } catch (e) {
       if (seq === searchSeq) {
         rawResults = [];
@@ -112,7 +119,7 @@
       }
 
       // Drop the card from results — it's now in the poll and gets filtered out.
-      rawResults = rawResults.filter((r) => r.Id !== item.Id);
+      justAdded = [...justAdded, item.Id];
     } catch (e) {
       if ((e as { code?: string }).code === 'duplicate_suggestion') {
         // Already in the poll — show a friendly notice, not an error.
@@ -190,7 +197,7 @@
       {/each}
     </div>
   {:else if searchTerm.trim()}
-    <p class="dim small"><Icon name="search" size={13} /> {t('picker.noResults')}</p>
+    <p class="dim small"><Icon name="search" size={13} /> {t(rawResults.length > 0 ? 'picker.allInPoll' : 'picker.noResults')}</p>
   {:else}
     <p class="dim small">{t('picker.hint')}</p>
   {/if}

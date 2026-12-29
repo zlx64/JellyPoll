@@ -132,8 +132,8 @@ public sealed class PollsController : JellyPollControllerBase
             {
                 Suggestions = dtos,
                 SavedCount = dtos.Count,
-                outcome.CollectionSkippedExisting,
-                outcome.CollectionSkippedOverLimit,
+                SkippedExisting = outcome.CollectionSkippedExisting,
+                SkippedOverLimit = outcome.CollectionSkippedOverLimit,
                 outcome.CollectionName
             });
         }

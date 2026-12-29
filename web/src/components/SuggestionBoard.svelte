@@ -4,6 +4,7 @@
   import { t, errorMessage } from '../lib/i18n.svelte';
   import { jellypoll, detailUrl } from '../lib/api';
   import type { PollDetail, Suggestion } from '../lib/types';
+  import { swipeLeft } from '../lib/swipe';
   import Icon from './Icon.svelte';
 
   let {
@@ -56,9 +57,15 @@
   {#if detail.Suggestions.length === 0}
     <p class="empty dim"><Icon name="movie" size={16} /> {t('board.empty')}</p>
   {:else}
-    <ul class="list">
+    {#if detail.Suggestions.some(canRemove)}<p class="touch-only touchhint dim">{t('board.touchHint')}</p>{/if}
+    <ul class="list swipelist">
       {#each detail.Suggestions as s (s.Id)}
-        <li class="row" class:missing={s.ItemMissing}>
+        <li
+          class="row swiperow"
+          class:missing={s.ItemMissing}
+          data-swipe={t('board.swipeRemove')}
+          use:swipeLeft={{ enabled: canRemove(s), onSwipe: () => void remove(s) }}
+        >
           <Poster itemId={s.ItemId} name={s.Name} size={40} missing={s.ItemMissing} />
           <div class="info">
             <div class="nameline">
@@ -73,7 +80,11 @@
               <Icon name="group" size={11} /> {t('board.by', { name: s.SuggestedByName })}
               {#if s.ItemMissing}<Icon name="visibility_off" size={12} /> {t('board.missing')}{/if}
             </div>
+            {#if s.ThumbsDownNames.length > 0}
+              <div class="downnames">{t('board.thumbDownBy', { names: s.ThumbsDownNames.join(', ') })}</div>
+            {/if}
           </div>
+          <div class="actions">
           {#if detail.Poll.Status === 'open' || s.ThumbsDownNames.length > 0}
             <button
               class="thumbbtn"
@@ -90,16 +101,17 @@
           {/if}
           {#if detail.Poll.Status === 'open' && !inMyOrder(s) && !s.ItemMissing}
             <button class="addbtn" title={t('board.addTitle')} onclick={() => onAddToOrder(s.Id)}>
-              <Icon name="add" size={14} /> {t('board.order')}
+              <Icon name="add" size={14} /> <span class="label">{t('board.order')}</span>
             </button>
           {:else if inMyOrder(s)}
-            <span class="chip success" title={t('board.inOrderTitle')}><Icon name="check" size={12} /> {t('board.inOrder')}</span>
+            <span class="chip success" title={t('board.inOrderTitle')}><Icon name="check" size={12} /> <span class="label">{t('board.inOrder')}</span></span>
           {/if}
           {#if canRemove(s)}
-            <button class="iconbtn danger" title={t('board.removeTitle')} onclick={() => remove(s)}>
+            <button class="iconbtn danger remove" title={t('board.removeTitle')} onclick={() => remove(s)}>
               <Icon name="close" size={16} />
             </button>
           {/if}
+          </div>
         </li>
       {/each}
     </ul>
@@ -152,4 +164,30 @@
     background: var(--jp-surface-3); padding: 0.1rem 0.35rem; border-radius: 999px;
   }
   .thumbbtn.active .thumbcount { background: rgba(211, 47, 47, 0.28); }
+  /* On wide screens the buttons sit in the row itself; the names are in the count's tooltip. */
+  .actions { display: contents; }
+  .downnames { display: none; }
+
+  .touchhint { font-size: 0.75rem; line-height: 1.35; margin: 0.25rem 0 0; }
+
+  /* Touch: small round buttons with a finger-sized tap area; a swipe removes the title. */
+  @media (max-width: 700px), (pointer: coarse) {
+    .row { gap: 0.6rem; padding: 0.35rem 0.5rem 0.35rem 0.35rem; }
+    .nameline { flex-wrap: wrap; row-gap: 0; }
+    .name {
+      white-space: normal; overflow-wrap: anywhere; line-height: 1.25;
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+    }
+    .downnames { display: block; font-size: 0.72rem; color: var(--jp-danger); overflow-wrap: anywhere; }
+    .actions { display: flex; align-items: center; gap: 0.6rem; flex-shrink: 0; }
+    .thumbbtn, .addbtn, .actions .chip {
+      position: relative; min-width: 34px; height: 34px; min-height: 0;
+      padding: 0 0.4rem; justify-content: center;
+    }
+    .thumbbtn::after, .addbtn::after { content: ''; position: absolute; inset: -6px -5px; }
+    .label, .remove:not(:focus-visible) {
+      position: absolute; width: 1px; height: 1px; min-width: 0; min-height: 0;
+      padding: 0; overflow: hidden; clip-path: inset(50%);
+    }
+  }
 </style>

@@ -3,6 +3,7 @@
     "loading": "Loading…",
     "cancel": "Cancel",
     "close": "Close",
+    "undo": "Undo",
     "jellyfinHome": "Jellyfin home",
     "backToHome": "Back to the Jellyfin home page",
     "allPolls": "All polls",
@@ -59,7 +60,9 @@
     "finalResults": "Final results",
     "watchNow": "Watch \"{name}\" now",
     "standings": "Standings",
-    "live": "live"
+    "live": "live",
+    "tabSuggested": "Suggested",
+    "tabMine": "My order"
   },
   "picker": {
     "title": "Suggest a title",
@@ -74,6 +77,7 @@
     },
     "searching": "Searching…",
     "noResults": "No results.",
+    "allInPoll": "Everything found is already in this poll.",
     "hint": "Search your library and tap a title to add it to this poll.",
     "added": "\"{name}\" added to the poll.",
     "collectionAdded": {
@@ -99,6 +103,8 @@
     "inOrderTitle": "In your watch order",
     "inOrder": "in my order",
     "removeTitle": "Remove from poll",
+    "swipeRemove": "Remove",
+    "touchHint": "Swipe a title left to remove it from the poll.",
     "removeConfirm": "Remove \"{name}\" from the poll?",
     "thumbDown": "I don't want to watch this",
     "thumbDownMine": "You don't want to watch this — click to undo",
@@ -109,6 +115,10 @@
     "saved": "Ranking saved",
     "autoSave": "Ranking saves automatically",
     "empty": "Rank the suggested titles — position 1 is your top pick. Drag cards or use the arrows.",
+    "emptyTouch": "Add suggested titles here. Position 1 is your top pick.",
+    "touchHint": "Drag the handle on the right to reorder. Swipe left to take a title off.",
+    "swipeRemove": "Take off",
+    "removed": "\"{name}\" was taken off your list.",
     "dragTitle": "Drag to reorder",
     "moveUp": "Move up",
     "moveDown": "Move down",
@@ -136,7 +146,8 @@
   },
   "info": {
     "runtime": "{minutes} min",
-    "noOverview": "No description."
+    "noOverview": "No description.",
+    "loadFailed": "Could not load the details."
   },
   "errors": {
     "unauthenticated": "Session expired. Please sign in again.",

@@ -138,6 +138,33 @@ input:focus { outline: 2px solid var(--jp-accent); outline-offset: -1px; }
   padding: 0.6rem 0.9rem;
 }
 
+/* Fingers need bigger targets than a mouse pointer. */
+@media (max-width: 700px), (pointer: coarse) {
+  button { min-height: 44px; }
+  button.iconbtn { min-width: 44px; justify-content: center; }
+}
+
+/* Hints and labels that only make sense with a finger, or only without one. */
+.touch-only { display: none; }
+@media (max-width: 700px), (pointer: coarse) {
+  .touch-only { display: revert; }
+  .mouse-only { display: none; }
+
+  /* Rows with the swipeLeft action: the label follows the row in from the right. */
+  .swipelist { overflow: hidden; }
+  .swiperow { position: relative; touch-action: pan-y; transition: translate 0.18s ease; }
+  .swiperow.swiping { transition: none; user-select: none; -webkit-user-select: none; }
+  .swiperow.swiping::after {
+    content: attr(data-swipe);
+    position: absolute; top: 0; bottom: 0; left: calc(100% + 6px); width: 100%;
+    display: flex; align-items: center; padding-left: 1rem;
+    font-size: 0.85rem; font-weight: 600;
+    border-radius: var(--jp-radius-sm);
+    background: var(--jp-surface-3); color: var(--jp-text);
+  }
+  .swiperow.armed::after { background: #c62828; color: #fff; }
+}
+
 /* Pill-shaped status chip. */
 .chip {
   display: inline-flex;

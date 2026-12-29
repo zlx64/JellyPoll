@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import { posterUrl } from '../lib/api';
-  import { hideItemInfo, showItemInfo } from '../lib/itemInfo.svelte';
+  import { hideItemInfo, openItemSheet, showItemInfo } from '../lib/itemInfo.svelte';
 
   let { itemId, name, size = 120, missing = false }: { itemId: string; name: string; size?: number; missing?: boolean } = $props();
 
@@ -11,9 +11,9 @@
     url = await posterUrl(itemId);
   });
 
-  // Hover popup with the title's details. Mouse only: a tap on touch screens keeps
-  // its normal action. Titles removed from the library have nothing to show.
+  // The title's details: a hover popup for the mouse, a bottom sheet on tap. Titles removed from the library have nothing to show.
   let popupId: number | undefined;
+  let touched = false; // click events don't report the pointer type in every browser
 
   function onEnter(event: PointerEvent) {
     if (missing || event.pointerType === 'touch' || event.buttons !== 0) return;
@@ -25,17 +25,32 @@
     popupId = undefined;
   }
 
+  function onDown(event: PointerEvent) {
+    touched = event.pointerType === 'touch';
+    closePopup();
+  }
+
+  function onClick(event: MouseEvent) {
+    if (!touched || missing) return;
+    touched = false;
+    // The poster can sit inside a button (search results): show the details, don't press it.
+    event.preventDefault();
+    event.stopPropagation();
+    void openItemSheet(itemId);
+  }
+
   onDestroy(closePopup);
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions (decorative hover, the details page is linked by the title) -->
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events (decorative hover, the details page is linked by the title) -->
 <div
   class="poster"
   class:missing
   style="width: {size}px"
   onpointerenter={onEnter}
   onpointerleave={closePopup}
-  onpointerdown={closePopup}
+  onpointerdown={onDown}
+  onclick={onClick}
 >
   {#if url}
     <img src={url} alt={name} loading="lazy" />

@@ -23,7 +23,25 @@
     if (!canSee || entry.ItemMissing) return null;
     return breakdown[entry.SuggestionId] ?? [];
   }
+
+  // Without hover, a tap opens the breakdown under the row (see the hover: none rules).
+  let openId = $state<string | null>(null);
 </script>
+
+{#snippet voterList(voters: RankingBreakdown[string])}
+  <span class="tiphead">{t('standings.breakdownTitle')}</span>
+  {#if voters.length === 0}
+    <span class="tipempty">{t('standings.breakdownEmpty')}</span>
+  {:else}
+    {#each voters as v (v.Name + v.Position)}
+      <span class="tiprow">
+        <span class="tipname">{v.Name}</span>
+        <span class="tippos">{t('standings.place', { position: v.Position })}</span>
+        <span class="tipts">{t('standings.points', { count: v.Points })}</span>
+      </span>
+    {/each}
+  {/if}
+{/snippet}
 
 {#if standings.length === 0}
   <p class="empty dim"><Icon name="group" size={16} /> {t('standings.empty')}</p>
@@ -52,24 +70,20 @@
           </span>
         </div>
         <span class="ptswrap">
-          <span class="pts" class:hoverable={voters !== null}>{t('standings.points', { count: entry.Points })}</span>
-          {#if voters !== null}
-            <span class="tip" role="tooltip">
-              <span class="tiphead">{t('standings.breakdownTitle')}</span>
-              {#if voters.length === 0}
-                <span class="tipempty">{t('standings.breakdownEmpty')}</span>
-              {:else}
-                {#each voters as v (v.Name + v.Position)}
-                  <span class="tiprow">
-                    <span class="tipname">{v.Name}</span>
-                    <span class="tippos">{t('standings.place', { position: v.Position })}</span>
-                    <span class="tipts">{t('standings.points', { count: v.Points })}</span>
-                  </span>
-                {/each}
-              {/if}
-            </span>
+          {#if voters === null}
+            <span class="pts">{t('standings.points', { count: entry.Points })}</span>
+          {:else}
+            <button
+              class="pts hoverable"
+              aria-expanded={openId === entry.SuggestionId}
+              onclick={() => (openId = openId === entry.SuggestionId ? null : entry.SuggestionId)}
+            >{t('standings.points', { count: entry.Points })}</button>
+            <span class="tip" role="tooltip">{@render voterList(voters)}</span>
           {/if}
         </span>
+        {#if voters !== null && openId === entry.SuggestionId}
+          <div class="voters">{@render voterList(voters)}</div>
+        {/if}
       </li>
     {/each}
   </ol>
@@ -104,7 +118,7 @@
     background: var(--jp-surface-3); padding: 0.15rem 0.5rem; border-radius: 999px;
     white-space: nowrap; transition: color 0.12s ease, background 0.12s ease;
   }
-  .pts.hoverable { cursor: pointer; }
+  .pts.hoverable { cursor: pointer; display: inline; border: none; min-height: 0; line-height: inherit; }
   .pts.hoverable:hover { color: var(--jp-text); background: var(--jp-surface-3); box-shadow: 0 0 0 1px var(--jp-border); }
   .tip {
     display: none;
@@ -132,4 +146,22 @@
     background: var(--jp-surface-3); padding: 0.05rem 0.4rem; border-radius: 999px;
   }
   .tipts { font-size: 0.72rem; font-weight: 600; color: var(--jp-text-dim); min-width: 3.2rem; text-align: right; }
+  .voters { display: none; }
+
+  @media (max-width: 700px), (pointer: coarse) {
+    .name { white-space: normal; overflow-wrap: anywhere; }
+  }
+
+  @media (hover: none) {
+    .ptswrap:hover .tip { display: none; }
+    .row { flex-wrap: wrap; }
+    .info { flex-basis: 0; }
+    .pts.hoverable { position: relative; box-shadow: 0 0 0 1px var(--jp-border); }
+    /* Finger-sized tap area around the small pill. */
+    .pts.hoverable::after { content: ''; position: absolute; inset: -12px -6px; }
+    .voters {
+      display: flex; flex-direction: column; gap: 0.35rem;
+      width: 100%; padding: 0.3rem 0.4rem 0.4rem;
+    }
+  }
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { jellypoll, ApiError } from '../lib/api';
   import { webClientUrl } from '../lib/paths';
   import { t, errorMessage } from '../lib/i18n.svelte';
@@ -17,9 +17,15 @@
   let error = $state('');
   let toast = $state('');
   let toastIsError = $state(false);
+  let toastUndo = $state<(() => void) | null>(null);
   let saved = $state(false);
   let shareRanking = $state(false);
   let breakdown = $state<RankingBreakdown>({});
+  // Phones show one list at a time; wider screens show all of them and ignore this.
+  type Tab = 'suggested' | 'mine' | 'standings';
+  let tab = $state<Tab>('suggested');
+  let tabsEl = $state<HTMLElement | null>(null);
+  let columnsEl = $state<HTMLElement | null>(null);
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   // Ballot sync bookkeeping: every local edit bumps editVersion; savedVersion is the
   // newest edit the server has accepted. The server's copy only replaces the local
@@ -29,11 +35,12 @@
   let savesInFlight = 0;
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
-  function showToast(msg: string, isError = false) {
+  function showToast(msg: string, isError = false, undo: (() => void) | null = null) {
     toast = msg;
+    toastUndo = undo;
     toastIsError = isError;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (toast = ''), 4000);
+    toastTimer = setTimeout(() => (toast = ''), undo ? 7000 : 4000);
   }
 
   async function load() {
@@ -121,6 +128,19 @@
     scheduleSave();
   }
 
+  /** Removal by swipe is easy to do by accident, so it can be undone. */
+  function swipeFromBallot(suggestionId: string) {
+    const index = myBallot.indexOf(suggestionId);
+    const name = detail?.Suggestions.find((s) => s.Id === suggestionId)?.Name ?? '';
+    removeFromBallot(suggestionId);
+    showToast(t('ranking.removed', { name }), false, () => {
+      toast = '';
+      if (index < 0 || myBallot.includes(suggestionId)) return;
+      myBallot = [...myBallot.slice(0, index), suggestionId, ...myBallot.slice(index)];
+      scheduleSave();
+    });
+  }
+
   function addToOrder(suggestionId: string) {
     if (!myBallot.includes(suggestionId)) {
       myBallot = [...myBallot, suggestionId];
@@ -168,6 +188,15 @@
     }
     saved = !failed && editVersion === savedVersion && !saveTimer;
     if (savesInFlight === 0 && !saveTimer) await load();
+  }
+
+  async function selectTab(next: Tab) {
+    tab = next;
+    await tick();
+    // Start the new list from its top when the menu is stuck to the top of the screen.
+    if (!tabsEl || !columnsEl) return;
+    const hidden = tabsEl.getBoundingClientRect().bottom - columnsEl.getBoundingClientRect().top;
+    if (hidden > 0) window.scrollBy(0, -hidden);
   }
 
   async function closePoll() {
@@ -222,6 +251,12 @@
   );
 </script>
 
+{#snippet tabButton(id: Tab, label: string, count?: number)}
+  <button class="tab" role="tab" aria-selected={tab === id} onclick={() => selectTab(id)}>
+    {label}{#if count}<span class="tabcount">{count}</span>{/if}
+  </button>
+{/snippet}
+
 {#if detail}
   <div class="page">
     <div class="header">
@@ -264,16 +299,21 @@
         </a>
       {/if}
     {:else}
-      <div class="columns">
-        <div class="col">
+      <div class="tabs" role="tablist" bind:this={tabsEl}>
+        {@render tabButton('suggested', t('room.tabSuggested'), detail.Suggestions.length)}
+        {@render tabButton('mine', t('room.tabMine'), myBallot.length)}
+        {@render tabButton('standings', t('room.standings'))}
+      </div>
+      <div class="columns" bind:this={columnsEl}>
+        <div class="col" class:active={tab === 'suggested'}>
           <SuggestPicker poll={detail.Poll} existingItemIds={existingItemIds} onAdded={onAdded} />
           <SuggestionBoard {detail} {myBallot} onChanged={onChanged} onAddToOrder={addToOrder} />
         </div>
-        <div class="col">
-          <MyRanking {detail} {myBallot} {saved} onReorder={reorder} onRemove={removeFromBallot}
+        <div class="col" class:active={tab === 'mine'}>
+          <MyRanking {detail} {myBallot} {saved} onReorder={reorder} onRemove={removeFromBallot} onSwipeRemove={swipeFromBallot}
             shareRanking={shareRanking} onToggleShare={toggleShareRanking} />
         </div>
-        <div class="col">
+        <div class="col" class:active={tab === 'standings'}>
           <div class="card">
             <h3 class="sechead"><Icon name="trophy" size={18} /><span>{t('room.standings')} <span class="live">{t('room.live')}</span></span></h3>
             <Standings standings={detail.Standings} breakdown={breakdown} canSee={shareRanking} />
@@ -286,6 +326,7 @@
       <div class="toast" class:err={toastIsError}>
         <Icon name={toastIsError ? 'error' : 'check_circle'} size={17} />
         <span>{toast}</span>
+        {#if toastUndo}<button class="undo" onclick={toastUndo}>{t('common.undo')}</button>{/if}
       </div>
     {/if}
   </div>
@@ -316,7 +357,6 @@
   :global(.goldicon) { color: var(--jp-gold); }
   .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: start; margin-top: 0.8rem; }
   @media (max-width: 1100px) { .columns { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 700px) { .columns { grid-template-columns: 1fr; } }
   .col { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
   .live {
     font-size: 0.7rem; font-weight: 600;
@@ -339,6 +379,7 @@
     box-shadow: var(--jp-shadow); z-index: 20;
   }
   .toast :global(.icon) { color: var(--jp-success); }
+  .undo { background: none; border: none; color: var(--jp-accent); font-weight: 600; padding: 0 0.3rem; }
   .toast.err { background: rgba(211, 47, 47, 0.15); border-color: rgba(211, 47, 47, 0.4); color: var(--jp-danger); }
   .toast.err :global(.icon) { color: var(--jp-danger); }
   .watchnext {
@@ -350,4 +391,41 @@
   .watchnext:hover { background: rgba(212, 175, 55, 0.1); transform: translateY(-1px); }
   :global(.playicon) { color: var(--jp-gold); }
   :global(.exticon) { color: var(--jp-text-dim); }
+  .tabs { display: none; }
+
+  @media (max-width: 700px) {
+    /* Navigation icons and the manage button share the first row, the title gets its own. */
+    .header { gap: 0.4rem; }
+    .home { min-width: 44px; min-height: 44px; justify-content: center; }
+    .home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .manage { margin-left: auto; }
+    .manage button { position: relative; min-height: 36px; font-size: 0.8rem; padding: 0.3rem 0.65rem; }
+    .manage button::after { content: ''; position: absolute; inset: -4px 0; }
+    .header h1 { order: 1; flex: 1 0 100%; }
+    .titletext {
+      white-space: normal; overflow-wrap: anywhere;
+      display: -webkit-box; -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3; line-clamp: 3;
+    }
+
+    .tabs {
+      display: flex; gap: 0.25rem;
+      position: sticky; top: 0; z-index: 15;
+      margin: 0.6rem -1rem 0; padding: 0.4rem 1rem;
+      background: var(--jp-bg); border-bottom: 1px solid var(--jp-border);
+    }
+    .tab {
+      flex: 1 1 auto; justify-content: center;
+      padding: 0.3rem 0.35rem; gap: 0.3rem;
+      font-size: 0.82rem; white-space: nowrap;
+      background: transparent; border-color: transparent; color: var(--jp-text-dim);
+    }
+    .tab[aria-selected='true'] { background: var(--jp-surface-3); color: var(--jp-text); }
+    .tabcount { font-size: 0.72rem; font-weight: 700; color: var(--jp-accent); }
+
+    .columns { grid-template-columns: minmax(0, 1fr); }
+    .col:not(.active) { display: none; }
+
+    .toast { left: 1rem; right: 1rem; transform: none; width: fit-content; margin: 0 auto; }
+  }
 </style>

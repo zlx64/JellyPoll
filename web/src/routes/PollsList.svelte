@@ -199,7 +199,7 @@
     position: fixed; inset: 0; background: rgba(0,0,0,0.6);
     display: grid; place-items: center; z-index: 10;
   }
-  .dialog { display: flex; flex-direction: column; gap: 0.7rem; min-width: 320px; box-shadow: var(--jp-shadow); }
+  .dialog { display: flex; flex-direction: column; gap: 0.7rem; min-width: min(320px, calc(100vw - 2rem)); box-shadow: var(--jp-shadow); }
   .titlebar { display: flex; align-items: center; justify-content: space-between; }
   .titlebar h3 { margin: 0; }
   .dialog label { display: flex; gap: 0.4rem; align-items: center; font-size: 0.92rem; }

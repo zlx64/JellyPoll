@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { posterUrl } from '../lib/api';
+  import { hideItemInfo, showItemInfo } from '../lib/itemInfo.svelte';
 
   let { itemId, name, size = 120, missing = false }: { itemId: string; name: string; size?: number; missing?: boolean } = $props();
 
@@ -9,9 +10,33 @@
   onMount(async () => {
     url = await posterUrl(itemId);
   });
+
+  // Hover popup with the title's details. Mouse only: a tap on touch screens keeps
+  // its normal action. Titles removed from the library have nothing to show.
+  let popupId: number | undefined;
+
+  function onEnter(event: PointerEvent) {
+    if (missing || event.pointerType === 'touch' || event.buttons !== 0) return;
+    popupId = showItemInfo(itemId, event.currentTarget as HTMLElement);
+  }
+
+  function closePopup() {
+    if (popupId !== undefined) hideItemInfo(popupId);
+    popupId = undefined;
+  }
+
+  onDestroy(closePopup);
 </script>
 
-<div class="poster" class:missing style="width: {size}px">
+<!-- svelte-ignore a11y_no_static_element_interactions (decorative hover, the details page is linked by the title) -->
+<div
+  class="poster"
+  class:missing
+  style="width: {size}px"
+  onpointerenter={onEnter}
+  onpointerleave={closePopup}
+  onpointerdown={closePopup}
+>
   {#if url}
     <img src={url} alt={name} loading="lazy" />
   {:else}

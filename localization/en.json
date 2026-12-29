@@ -134,6 +134,10 @@
     "place": "#{position}",
     "breakdownEmpty": "No shared votes yet."
   },
+  "info": {
+    "runtime": "{minutes} min",
+    "noOverview": "No description."
+  },
   "errors": {
     "unauthenticated": "Session expired. Please sign in again.",
     "forbidden": "You are not allowed to perform this action.",

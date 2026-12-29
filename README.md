@@ -18,6 +18,7 @@ The plugin ships its own self-contained, theme-matched web app served by the plu
 - **Server-enforced permissions** — users can only suggest items their Jellyfin access allows; parental controls and library restrictions apply as usual.
 - **Ranked ballots** — drag suggestions into your watch order; position 1 is your top pick. Partial ballots are fine, and your ranking saves automatically.
 - **Live standings** — Borda-count standings update for everyone within seconds, with a gold / silver / bronze podium and per-title links into Jellyfin's detail pages.
+- **Title details on hover** — rest the mouse on a poster to see the description, runtime, genres and Rotten Tomatoes score that your Jellyfin library holds. IMDb scores appear too if the server has the optional [IMDb Ratings](https://github.com/voc0der/jellyfin-plugin-imdb-ratings) plugin with *Apply Ratings During Library Scans* on (its default).
 - **"Jelly Polls" in the web UI** — a menu entry for *all* users, injected into the served web client without touching any files on disk (details below).
 - **Self-contained UI** — a Svelte web app embedded in the plugin, themed after Jellyfin (dark & light), with bundled icons and no CDN or third-party requests. Works in any modern browser, mobile included.
 - **Telegram bot** — a separate app, [JellyPollTgBot](https://github.com/zlx64/JellyPollTgBot), answers `/top3` and `/top10` in your group chat using the read-only integration API and the JellyPoll API key that you generate on the plugin's settings page.
@@ -148,6 +149,7 @@ Every push and pull request runs the build + unit tests (`.github/workflows/buil
 | `DELETE` | `/JellyPoll/Polls/{id}` | delete the poll (creator/admin) |
 | `DELETE` | `/JellyPoll/Polls/Closed` | delete all closed polls (admin) |
 | `GET` | `/JellyPoll/Polls/{id}/Results` | final results |
+| `GET` | `/JellyPoll/Items/{id}/ImdbRating` | a title's IMDb score (empty without the IMDb Ratings plugin) |
 | `GET` | `/JellyPoll/Polls/{id}/State?v=` | cheap change polling for live updates |
 | `GET` | `/JellyPoll/Integration/Polls` | read-only poll list for integrations (`X-JellyPoll-Key` header or admin) |
 | `GET` | `/JellyPoll/Integration/Polls/{id}/Standings` | read-only standings for integrations; hidden while open if live standings are off |

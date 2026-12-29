@@ -27,6 +27,7 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
             return repo;
         });
         serviceCollection.AddSingleton<ILibraryAccessValidator, LibraryAccessValidator>();
+        serviceCollection.AddSingleton<ImdbRatingLookup>();
         serviceCollection.AddSingleton<IConfigurationAccessor, PluginConfigurationAccessor>();
         serviceCollection.AddSingleton<IUserNameResolver, UserNameResolver>();
         serviceCollection.AddSingleton<PollService>();

@@ -152,6 +152,10 @@
     "place": "#{position}",
     "breakdownEmpty": "Поки немає відкритих голосів."
   },
+  "info": {
+    "runtime": "{minutes} хв",
+    "noOverview": "Опису немає."
+  },
   "errors": {
     "unauthenticated": "Сесію завершено. Увійдіть знову.",
     "forbidden": "Вам не дозволено виконувати цю дію.",

@@ -92,3 +92,19 @@ export interface JellyfinSearchItem {
 export interface JellyfinSearchResult {
   Items: JellyfinSearchItem[];
 }
+
+/** Subset of Jellyfin's BaseItemDto shown in the poster hover popup. */
+export interface ItemInfo {
+  Id: string;
+  Name: string;
+  SeriesName?: string | null;
+  ProductionYear?: number | null;
+  RunTimeTicks?: number | null;
+  Genres?: string[] | null;
+  Overview?: string | null;
+  ProviderIds?: Record<string, string> | null;
+  /** 0–10. Not a BaseItemDto field: added from the plugin's own ImdbRating endpoint. */
+  ImdbRating?: number;
+  /** 0–100, Rotten Tomatoes critics score. */
+  CriticRating?: number | null;
+}

@@ -6,6 +6,7 @@
   import Login from './routes/Login.svelte';
   import PollsList from './routes/PollsList.svelte';
   import PollRoom from './routes/PollRoom.svelte';
+  import ItemInfoPopup from './components/ItemInfoPopup.svelte';
 
   let route = $state(parseHash());
 
@@ -57,6 +58,7 @@
 {:else}
   <PollsList />
 {/if}
+<ItemInfoPopup />
 
 <style>
   .center { text-align: center; margin-top: 3rem; }

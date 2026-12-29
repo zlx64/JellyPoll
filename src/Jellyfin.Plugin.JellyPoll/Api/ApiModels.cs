@@ -85,6 +85,9 @@ public sealed record MenuLinkRequest(bool Install);
 /// <summary>One voter's contribution to a suggestion's points (ranking breakdown).</summary>
 public sealed record VoterBreakdownDto(string Name, int Position, long Points);
 
+/// <summary>GET /JellyPoll/Items/{id}/ImdbRating payload: 1–10, left out of the JSON when no IMDb score is known.</summary>
+public sealed record ImdbRatingDto(double? ImdbRating);
+
 /// <summary>Body for PUT /JellyPoll/Preferences.</summary>
 public sealed record SetPreferencesRequest(bool ShareRanking);
 

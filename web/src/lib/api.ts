@@ -4,7 +4,7 @@
 import { auth, authHeader, logout } from './auth.svelte';
 import { serverUrl, webClientUrl } from './paths';
 import { t } from './i18n.svelte';
-import type { JellyfinSearchResult, PollDetail, PollSummary, RankingBreakdown, Results, Suggestion } from './types';
+import type { ItemInfo, JellyfinSearchResult, PollDetail, PollSummary, RankingBreakdown, Results, Suggestion } from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -119,6 +119,10 @@ export const jellypoll = {
   rankingBreakdown: (pollId: string) =>
     request<RankingBreakdown>(`/JellyPoll/Polls/${pollId}/RankingBreakdown`, { method: 'GET' }),
 
+  /** The score is left out unless the server has the optional IMDb Ratings plugin and it knows the title. */
+  imdbRating: (itemId: string) =>
+    request<{ ImdbRating?: number }>(`/JellyPoll/Items/${itemId}/ImdbRating`, { method: 'GET' }),
+
   getPreferences: () => request<{ shareRanking: boolean }>('/JellyPoll/Preferences', { method: 'GET' }),
 
   setShareRanking: (shareRanking: boolean) =>
@@ -156,6 +160,9 @@ export const jellyfin = {
     });
     return request<JellyfinSearchResult>(`/Items?${params}`, { method: 'GET' });
   },
+
+  /** Details for the poster hover popup (overview, Rotten Tomatoes score, runtime, genres). */
+  itemInfo: (itemId: string) => request<ItemInfo>(`/Items/${itemId}`, { method: 'GET' }),
 
   me: () => request<{ Id: string; Name: string }>('/Users/Me', { method: 'GET' })
 };
